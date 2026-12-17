@@ -1,3 +1,25 @@
+waze-hud-wide (2026-12)
+
+A modified version of waze-hud (https://github.com/JustAnotherPU/waze-hud,
+commit da89649, 2026-12-08), GPL-3.0-or-later. Modified on 2026-12-17 to
+add Map size, the cluster map's size from 100 to 150 percent. Changed or
+added files:
+
+  native/jap-waze-on-cluster/src/map_size.h, map_size.cpp (added)
+  native/jap-waze-on-cluster/src/map_feed.h, map_feed.cpp, main.cpp
+  native/jap-waze-on-cluster/jap-waze-on-cluster.conf, component.json,
+    Makefile, README.md
+  native/jap-waze-on-cluster/test/map_size_test.cpp (added), map_feed_test.cpp
+  native/jap-waze-on-cluster/prebuilt/ (added: the built tool, for the Store)
+  apps/jap_waze_cluster/src/jap_waze_cluster.js, waze_cluster_control.js
+  apps/jap_waze_cluster/tools/fakes.js, test_page.js
+  apps/jap_waze_cluster/jap_waze_cluster@1.1.0/ (renamed from @1.0.2; UI,
+    version, changelog), mgu-app.json, release.json, README.md
+  mgu-repo.json, tools/stage-prebuilt.py (added), README.md, NOTICE,
+  .github/workflows (run by hand only)
+
+-------------------------------------------------------------------------------
+
 waze-hud, by JustAnotherPU (2026-11)
 
 This is a modified version of idrive-apps

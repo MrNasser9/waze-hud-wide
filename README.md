@@ -1,177 +1,116 @@
-# Waze HUD 2019
+<div align="center">
 
-Waze's turn arrows on the head-up display, for BMWs with **iDrive 7 still on
-2019 head-unit software** (I-Step 19w26 and similar).
+<img src="docs/media/carplay-car.png" alt="Waze on the CarPlay screen of the car, the turn card at the top left showing a left turn in 80 m" width="820">
 
-> ⚠️ **Not tested on a car yet.** The vsomeip 2 build isn't linked yet, and
-> there are no install packages. Don't install anything from here on a car
-> until a release says it was tested. See [Status](#status).
+<sub>Waze on the car's centre screen, a real capture, map and street name blurred.</sub>
 
-[العربية](#بالعربي)
+# Waze HUD Wide
 
-## The problem it solves
+**Waze's next turn on a BMW's head-up display, as BMW's own arrow, distance and street name.**<br>
+The Waze map on the instrument cluster too, for the iDrive 7 head unit (MGU), **and as large as you want it, up to the cluster's full height.**
 
-On iDrive 7 there are community apps (installed through the mgu Store) that
-show Waze on the instrument cluster and its arrows on the HUD:
-robertnisipeanu's **Maps on cluster** and JustAnotherPU's **Waze HUD**. Both
-draw through a shared renderer, `cluster-render`.
+[![BMW iDrive 7 (MGU)](https://img.shields.io/badge/BMW-iDrive%207%20%28MGU%29-1C69D4)](#requirements)
+[![MGU Store](https://img.shields.io/badge/install-MGU%20Store-555555)](#install)
+[![GPL-3.0 licence](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-On cars whose head unit still runs **2019 software**, they don't work.
-The renderer starts and then stays idle, with this in its log:
+[Install](#install) · [Settings](#settings) · [Known limits](#known-limits) · [Guide](docs/GUIDE.md) · [Development](docs/DEVELOPMENT.md) · [Write-up](https://everythingpatched.com/posts/waze-hud/)
 
-```
-head unit: software without vsomeip 3 is not supported (no libvsomeip3.so.3): nothing is drawn on the cluster or the HUD; the service stays idle
-```
+</div>
 
-The apps then say **not supported**, or that a **library is missing** and the
-car needs an update. 2019 software ships **vsomeip 2.14**, not vsomeip 3, and
-the usual answer is a full I-Step update, which not every owner can get.
+> [!NOTE]
+> **This is a fork** of [JustAnotherPU/waze-hud](https://github.com/JustAnotherPU/waze-hud) (jap-waze-on-cluster 1.2.0, app 1.0.2), unchanged except for one feature: **Map size**. The app's **Map bigger** and **Map smaller** buttons grow the cluster map from 100 % (the stock map's place between the dials) to 150 % (1632x720, the cluster's full height), in steps of 10. Above 100 % the map spreads over the inner edges of the dials. The phone still sends 1088x480, so a larger map is a little softer. The choice is kept across restarts. Tool `jap-waze-on-cluster` 1.3.0, app 1.1.0. Install it from this repository's `main` branch ([Install](#install)). Not yet tested on a car.
 
-This project rebuilds the renderer on the **vsomeip 2.14 the car already
-has**, so the Waze **HUD arrows** can work without that update.
+> [!IMPORTANT]
+> Waze HUD is free and not for commercial use. Please don't sell it, charge for installing it, or bundle it in a paid product.
 
-## What it does and doesn't do
+> [!WARNING]
+> **Use at your own risk.** This project patches programs on your car's head unit. It is not affiliated with or endorsed by BMW AG, Apple, Google or Waze; their names are used only to say what it works with. It may affect your warranty. The HUD arrow is read from the screen's pixels and can be wrong, late or missing: follow Waze, not the HUD, and keep your eyes on the road.
+
+Waze sends CarPlay no route guidance, so BMW's HUD shows no arrows for it. Waze HUD reads Waze's next turn from the CarPlay picture and sends it to the car's own navigation interface (SOME/IP `ProjectedModeGuiding`), the way CarPlay sends Apple Maps' and Google Maps' guidance. The CarPlay (or Android Auto) map shows on the instrument cluster at 15 frames a second. It installs from the [mgu Store](https://github.com/robertnisipeanu/mgu-store). The [write-up](https://everythingpatched.com/posts/waze-hud/) covers where it goes wrong.
 
 | | |
 |---|---|
-| ✅ Waze's next turn on the HUD | Waze's turn card on the centre screen (arrow, distance) is read and the arrow is drawn on the HUD. |
-| ❌ The Waze **map** on the cluster | Not possible on 2019 software: its CarPlay has no second-display (cluster) stream, so the phone never sends a map. That needs the I-Step update. |
-| ❌ Android Auto | iDrive 7 got Android Auto in 2020 software. |
-| ✅ CarPlay left alone | It never patches or restarts CarPlay. |
+| ![How it works: the cluster map and the HUD turn, from the phone to the car](docs/media/how-it-works.svg) | ![Waze's turn card, a right turn in 30 m, next to the HUD arrow and distance drawn from it](docs/media/hud-arrow.png) |
+| The map goes to the cluster as video; the turn is read from the CarPlay screen and handed to BMW's HUD. | Waze's card, and the arrow the optional `image` backend draws, rendered offline. Not a photo of the HUD ([more](docs/GUIDE.md#the-hud-arrow)). |
 
-## Why it can work
+## Features
 
-A read-only check of a 2019 unit (no changes made) found what the renderer
-needs, with the same IDs as on newer software:
+| Area | What you get |
+| --- | --- |
+| HUD arrow | BMW's own arrow, distance and street name for Waze, sent by `hudguide` |
+| Cluster map | The CarPlay (or Android Auto) map on the cluster, at 15 fps |
+| Map size | 100 % to 150 % of the stock map's place, from the app (this fork) |
+| Kept turn | With another app on top, the last turn stays, counting down with the vehicle speed |
+| Route trace | A kept turn ends once the map shows it passed, or after 10 minutes |
+| Next turn from the map | Plain left or right, no distance. Off by default |
+| Logs | Saved from the app, downloaded from a phone on the car's hotspot |
 
-| What the renderer needs | On the 2019 unit |
-|---|---|
-| Dcsm2, the cluster/HUD display-slot manager | present, service 0xB05F v1.0, the same methods and events |
-| Guidance, GuidanceEventList, KombiIF | present: 0xFB1A v7, 0xFB1B v5, 0xB51B v1 |
-| vsomeip | **2.14.11** only (no v3), the only gap |
-| vsomeip permissions for the HMI user (uid 5000) | not restricted |
-
-So the gap is the library API, not the car's services. The renderer's
-connection code (about 900 lines) is ported to vsomeip 2.14.
-
-## What's in it
-
-Three parts. Each installs **beside** the originals under its own name, so
-nothing of theirs is replaced:
-
-| Part | Id | What it is |
-|---|---|---|
-| Renderer | `cluster-render-vs2` | robertnisipeanu's cluster-render 0.9.4, plus a vsomeip 2 build (`cluster-render-idrive7-vs2`), started only on units without vsomeip 3 |
-| Waze tool | `waze-hud-19w26` | JustAnotherPU's Waze HUD tool, HUD arrows only, with CarPlay never patched |
-| App | `waze_hud_19w26` | the iDrive app, "Waze HUD 2019" |
-
-Technical details, what changed, and the to-do list are in
-[README-19w26.md](README-19w26.md). The original project's README is in
-[README-upstream.md](README-upstream.md).
-
-## Status
-
-| Step | |
-|---|---|
-| vsomeip 2 port of the renderer | done; compiles with the head unit's gcc 7.5 |
-| Renderer tests (unit toolchain, Docker) | pass |
-| Tool, app and release tests | pass |
-| Final link of the vsomeip 2 build | done; checked against a 19w26 unit's `libvsomeip.so.2.14.11` (vtable, 604 symbols) and RAMSES 19.0.7 |
-| Centre-screen reading | 19w26 has no `winston-grabber`; the tool takes screenshots with the unit's own `ivi-screenshot-control` and reads the PNG (tested on a real 19w26 screenshot) |
-| Store install from source (Branch) | ready: `mgu-repo.json` at the root, tools committed prebuilt |
-| Tested on a car | **no** |
-
-## Install from the Store (Branch)
-
-**Untested on a car.** Take a coding backup first, and keep SSH working.
-
-1. In the mgu Store on the car: **Sources → Add**, `MrNasser9/waze-hud-2019`,
-   read as **Branch** `main`.
-2. Install **Waze HUD 2019**. The Store installs `cluster-render-vs2` and
-   `waze-hud-19w26` (tools, prebuilt in `native/*/prebuilt/`) first, then
-   builds the app on the head unit.
-3. Start a route in Waze on CarPlay: the next turn's arrow should show on
-   the HUD.
-
-To turn it off, remove the app and both tools in the Store.
-
-The prebuilt tools are made with `make -C native/<tool> target` (Docker)
-and `tools/stage-prebuilt.py native/cluster-render-vs2 native/waze-hud-19w26`.
+Details: [docs/GUIDE.md](docs/GUIDE.md#whats-new-in-120).
 
 ## Requirements
 
-- BMW with iDrive 7 (MGU), the 12.3" screen, a HUD, and CarPlay.
-- 2019 head-unit software (vsomeip 2, no `libvsomeip3.so.3`).
-- Root SSH and the mgu Store installed.
-- A coding backup (BimmerCode) before anything else.
+- A BMW with iDrive 7 (MGU, ID7), the 12.3" centre screen (1920x720) and CarPlay (Android Auto for the cluster map only, where the car supports it).
+- The 12.3" cluster coded `KI_KOMBI_VARIANT` 7, without the stock CarPlay cluster map. On other codings the app says `not supported on this car`.
+- The mgu Store with `mgu-deploy` 0.7.11 or later, plus the Store source `robertnisipeanu/idrive-apps` for `cluster-render` 0.3.7 or later ([details](docs/GUIDE.md#install-notes)).
 
-Use it on your own car, at your own risk.
+## Install
 
-## Credits and licenses
+1. In the Store, add the source `robertnisipeanu/idrive-apps` and pick Releases, if it is not there. Type only `owner/repo`: the Store refuses a `:releases` at the end.
+2. Add the source `MrNasser9/waze-hud-wide` and pick the branch `main`. The tool comes prebuilt from `native/jap-waze-on-cluster/prebuilt`; the head unit builds the app. Remove the source `JustAnotherPU/waze-hud` if you have it: both offer the same ids.
+3. Install **Waze HUD**. The Store installs what it requires first: `cluster-render`, then the tool `jap-waze-on-cluster`.
+4. Restart the head unit when the Store says so: the CarPlay patch takes effect at the next start.
+5. Set **Instrument cluster > Central display area** to **Map view** and start a route in Waze.
 
-- **cluster-render**: Robert Nisipeanu
-  ([idrive-apps](https://github.com/robertnisipeanu/idrive-apps)),
-  GPL-3.0-or-later.
-- **Waze HUD**: JustAnotherPU
-  ([waze-hud](https://github.com/JustAnotherPU/waze-hud)),
-  GPL-3.0-or-later.
-- **vsomeip** headers: COVESA, MPL-2.0.
-- **tinf** (PNG inflate): Joergen Ibsen, zlib license.
+The distance and the street need templates you make from your own copy of SF Pro; without them the arrow shows alone. Templates and the optional route calibration: [install notes](docs/GUIDE.md#install-notes).
 
-This is a modified version of their work. Changes are listed in
-[NOTICE-19w26](NOTICE-19w26), and each file keeps its original license
-header. Not affiliated with BMW, Waze, Google or Apple; the names only say
-what it works with.
+## Settings
 
----
+| Setting | Values |
+| --- | --- |
+| Central display area (car menu) | **Map view** shows the Waze map on the cluster |
+| Enable map / Disable map | Applies or reverts the CarPlay patch |
+| Android Auto | Its own patch, zoom (150-400 dpi), Google Maps' turn card shown or hidden |
+| Hide BMW turn box | Ticked by default |
+| Map size, Map smaller / Map bigger | 100 % (default) to 150 %; `map_size` in the conf (this fork) |
+| Capture logs (5 min), Logs | A DLT capture; the Logs page saves an archive |
+| `hud_backend` | `native` (default) or `image`, the drawn arrow |
+| `hud_route_uv` | Empty by default; set by the route calibration |
+| `hud_geo_next` | 0 by default; 1 turns on the next turn from the map |
 
-## بالعربي
+The `hud_` keys go in `jap-waze-on-cluster.local.conf`. All rows and keys: [app README](apps/jap_waze_cluster/README.md), [tool README](native/jap-waze-on-cluster/README.md#hud-arrows).
 
-### وش المشكلة اللي يحلها؟
+## Tested on
 
-في سيارات BMW اللي فيها iDrive 7 فيه تطبيقات من المتجر (mgu Store) تطلع ويز في
-العداد وأسهمه على الـ HUD، مثل **Maps on cluster** و **Waze HUD**.
+| | |
+|---|---|
+| Car | One BMW X5 (G05), an iPhone running Waze over CarPlay |
+| Head unit | MGU, firmware P18_23w44.2-1-3, `carplay` 22.28.3 |
 
-بس في السيارات اللي **سوفتوير شاشتها قديم (2019)** ما تشتغل. تطلع لك رسالة
-**"غير مدعوم"** أو **"نقص في المكتبة، لازم تحدث"**. السبب إن هالتطبيقات تحتاج
-مكتبة اسمها `libvsomeip3`، وسوفتوير 2019 فيه النسخة القديمة منها (vsomeip 2.14).
-والحل المعتاد تحديث I-Step كامل، وهذا مو متاح لكل أحد.
+This fork's Map size is not yet tested on a car; the rest is upstream's code as it is. Only the tested builds ([list](docs/GUIDE.md#tested-on)) are patched as installed; on another, **Enable map** needs a second press. The 1.2.0 code has run on this car since 2026-11-08 but has not been validated on a drive yet. Reports from other cars are welcome in the issues.
 
-**هذا المشروع يعيد بناء برنامج الرسم على المكتبة القديمة اللي في السيارة أصلاً**،
-عشان تشتغل **أسهم ويز على الـ HUD** بدون تحديث.
+## Known limits
 
-### وش يسوي ووش ما يسوي
+- Roundabouts and other non-arrow icons can show as a plain left or right turn. At roundabouts, follow Waze.
+- Without Waze's card on the centre screen there is no arrow until the route calibration is done.
+- Route features need a per-car calibration, checked only on frames from one car.
+- Left-hand traffic is untested: roundabout exits may be drawn mirrored.
+- Only one of this and robertnisipeanu's Waze on cluster can run ([what happens](docs/GUIDE.md#if-robertnisipeanus-waze-on-cluster-is-installed)).
+- Any installed OAP app can ask the root helper to patch or restart. Install apps only from sources you trust.
 
-- ✅ **أسهم ويز على الـ HUD:** يقرأ السهم والمسافة من كرت ويز في الشاشة الكبيرة.
-- ❌ **خريطة ويز داخل العداد:** مستحيلة على سوفتوير 2019، لأن CarPlay القديم
-  ما فيه ميزة الشاشة الثانية. هذي تحتاج تحديث.
-- ❌ **Android Auto:** انضاف لـ iDrive 7 في سوفتوير 2020.
-- ✅ **CarPlay ما ينلمس:** ما يتعدل ولا يعاد تشغيله.
+Not tested yet: [list](docs/GUIDE.md#not-tested-yet). To remove: **Waze HUD**, then `jap-waze-on-cluster`, in the Store, which reverts the patches ([details](docs/GUIDE.md#remove-or-roll-back)).
 
-### ليش ممكن يشتغل؟
+## Development
 
-فحصنا سيارة على سوفتوير 2019، قراءة بس بدون أي تغيير. لقينا كل خدمات BMW اللي
-يحتاجها البرنامج موجودة **بنفس الأرقام** اللي في السوفتوير الجديد. الفرق الوحيد
-هو إصدار المكتبة، وهذا اللي عدلناه.
+Repository layout, build and tests: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-### الحالة
+## Credits
 
-⚠️ **ما انجرب على سيارة للحين.** الربط مع مكتبة 2019 خلص وانفحص على ملفات
-سيارة حقيقية، وقراءة الشاشة صارت بأداة السيارة نفسها (`ivi-screenshot-control`)
-لأن `winston-grabber` مو موجود في 2019.
+- @JustAnotherPU: Waze HUD itself ([JustAnotherPU/waze-hud](https://github.com/JustAnotherPU/waze-hud)); this repository adds Map size.
+- @robertnisipeanu: Waze HUD is a fork of the Waze on cluster tool in [idrive-apps](https://github.com/robertnisipeanu/idrive-apps), with the cluster map and the shared renderer `cluster-render`. [`NOTICE`](NOTICE) lists every change.
+- Project Nayuki's QR code generator, for the Logs page.
 
-### التركيب من المتجر
+## License
 
-1. خذ نسخة احتياطية للكودنق قبل أي شي.
-2. في المتجر بالسيارة: **Sources → Add** واكتب `MrNasser9/waze-hud-2019`
-   واختار **Branch** `main`.
-3. ركّب **Waze HUD 2019**، والمتجر يركب الأداتين قبله.
-4. شغّل مسار في ويز على الكاربلاي، والمفروض يطلع السهم في الـHUD.
+GPL-3.0-or-later ([`LICENSE`](LICENSE)), unless a file's SPDX header says otherwise, derived from [robertnisipeanu/idrive-apps](https://github.com/robertnisipeanu/idrive-apps) ([`NOTICE`](NOTICE) lists the changes). The MPL-2.0 parts and third-party files: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#license).
 
-وللإلغاء: احذف التطبيق والأداتين من المتجر.
-
-### الشكر
-
-مبني على شغل **Robert Nisipeanu** (برنامج الرسم cluster-render) و
-**JustAnotherPU** (Waze HUD)، برخصة GPL-3.0. وكل التعديلات مكتوبة في
-`NOTICE-19w26`.
+The code is GPL-3.0-or-later. The request at the top, no commercial use, is the author's wish and separate from the licence.

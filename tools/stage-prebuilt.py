@@ -4,7 +4,7 @@
 # installed name (never under build/, which .gitignore files leave out), its
 # units under their own paths, and writes a component.json there without
 # "build" (the head unit never builds a tool; it installs the committed files).
-#   tools/stage-prebuilt.py native/cluster-render-vs2 native/waze-hud-19w26
+#   tools/stage-prebuilt.py native/jap-waze-on-cluster
 import json, os, shutil, stat, sys
 
 for tool in sys.argv[1:]:
